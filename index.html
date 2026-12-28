@@ -5,58 +5,130 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>YKS Studio</title>
   <meta name="theme-color" content="#070709" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
   <style>
     html, body { background:#070709; color:#f4f4f6; }
-    .online { border-color: rgba(56,189,248,.45); background: rgba(14,165,233,.10); }
-    .drag-over { outline: 1px dashed rgba(255,255,255,.35); }
+    .glass {
+      background: linear-gradient(180deg, rgba(18,21,30,.86), rgba(10,12,17,.92));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .col-card {
+      background: linear-gradient(180deg, rgba(17,20,29,.9), rgba(11,13,19,.96));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    .task-card {
+      transition: transform .14s ease, border-color .14s ease, background .14s ease;
+    }
+    .task-card:hover { transform: translateY(-1px); border-color: rgba(255,255,255,.18); }
+    .online {
+      border-color: rgba(56,189,248,.42) !important;
+      background: linear-gradient(135deg, rgba(14,165,233,.16), rgba(15,23,42,.72)) !important;
+    }
+    .drag-over { outline: 1.5px dashed rgba(129,140,248,.7); background: rgba(99,102,241,.07); }
+    .accent-fizik    { border-left: 3px solid #f59e0b; }
+    .accent-mat      { border-left: 3px solid #818cf8; }
+    .accent-kimya    { border-left: 3px solid #34d399; }
+    .accent-biyoloji { border-left: 3px solid #a3e635; }
+    .accent-sozel    { border-left: 3px solid #fb7185; }
+    .accent-online   { border-left: 3px solid #38bdf8; }
+    .accent-mola     { border-left: 3px solid #71717a; }
+    .accent-tekrar   { border-left: 3px solid #c084fc; }
   </style>
 </head>
-<body class="min-h-screen antialiased">
-  <header class="sticky top-0 z-20 bg-[#070709]/90 backdrop-blur border-b border-white/10">
-    <div class="max-w-[1640px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <span class="font-semibold tracking-tight">🎯 YKS Studio</span>
-        <div class="flex items-center gap-1 text-xs bg-white/[0.04] border border-white/10 rounded-lg px-2 py-1">
-          <button id="prevW" type="button" class="px-1.5 hover:text-white text-zinc-400">◀</button>
-          <span id="weekLabel" class="font-mono min-w-[118px] text-center">28 Ara – 3 Oca</span>
-          <button id="nextW" type="button" class="px-1.5 hover:text-white text-zinc-400">▶</button>
+<body class="min-h-screen antialiased selection:bg-indigo-500/30">
+  <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+    <div class="absolute -top-36 left-1/4 w-[420px] h-[420px] rounded-full bg-indigo-600/10 blur-[120px]"></div>
+    <div class="absolute top-1/3 right-0 w-[360px] h-[360px] rounded-full bg-sky-500/10 blur-[130px]"></div>
+  </div>
+
+  <header class="sticky top-0 z-30 glass border-b border-white/[0.08]">
+    <div class="max-w-[1680px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-base">🎯</span>
+          <span class="font-semibold tracking-tight text-sm">YKS Studio</span>
         </div>
-        <span id="pctLabel" class="text-xs font-mono text-zinc-400">0%</span>
+
+        <div class="flex items-center gap-1 text-xs bg-white/[0.04] border border-white/10 rounded-xl px-2 py-1">
+          <button id="prevW" type="button" class="px-1.5 py-0.5 rounded hover:bg-white/10 text-zinc-400 hover:text-white">◀</button>
+          <span id="weekLabel" class="font-mono min-w-[116px] text-center text-zinc-100">28 Ara – 3 Oca</span>
+          <button id="nextW" type="button" class="px-1.5 py-0.5 rounded hover:bg-white/10 text-zinc-400 hover:text-white">▶</button>
+        </div>
+
+        <div class="hidden sm:flex items-center gap-2 bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 py-1.5">
+          <span id="pctLabel" class="text-xs font-mono text-emerald-400 font-semibold">0%</span>
+          <div class="w-24 h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div id="pctBar" class="h-full bg-gradient-to-r from-indigo-400 via-sky-400 to-emerald-400 rounded-full transition-all duration-300" style="width:0%"></div>
+          </div>
+          <span id="hrsLabel" class="text-[11px] font-mono text-zinc-400">0.0s</span>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 text-xs">
-        <div class="flex items-center gap-1.5 bg-white/[0.04] border border-white/10 rounded-lg px-2.5 py-1">
-          <span id="timerText" class="font-mono">25:00</span>
-          <button id="timerBtn" type="button" class="text-sky-300 hover:underline">Başlat</button>
-          <button id="timerReset" type="button" class="text-zinc-500 hover:text-zinc-300">↺</button>
+      <div class="flex items-center gap-2 text-xs flex-wrap">
+        <div class="flex items-center gap-1.5 bg-white/[0.04] border border-white/10 rounded-xl px-2.5 py-1">
+          <span>⏱️</span>
+          <span id="timerText" class="font-mono font-medium">25:00</span>
+          <button id="timerBtn" type="button" class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 hover:bg-indigo-500/30">Başlat</button>
+          <button id="timerReset" type="button" class="text-zinc-500 hover:text-zinc-200">↺</button>
         </div>
-        <button id="newWeekBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10">+ Yeni Hafta</button>
-        <button id="drawerBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10">Ayarlar</button>
+        <button id="newWeekBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 font-medium">+ Yeni Hafta</button>
+        <button id="statsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10">📊 Özet</button>
+        <button id="drawerBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200">📱 Sync</button>
       </div>
     </div>
   </header>
 
-  <div id="drawer" class="hidden border-b border-white/10 bg-[#0d0f14]">
-    <div class="max-w-[1640px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
-      <input id="ntfyInput" type="text" placeholder="ntfy topic (ör: yks-kaan)" class="bg-[#070709] border border-white/15 rounded-lg px-3 py-1.5 font-mono w-52" />
-      <button id="saveSyncBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-400/30">Kaydet &amp; Test</button>
-      <button id="icsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/10">.ics İndir</button>
-      <button id="exportBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/10">JSON Yedek</button>
-      <label class="px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/10 cursor-pointer">
-        JSON Yükle <input id="importInput" type="file" accept="application/json" class="hidden" />
+  <div id="drawer" class="hidden border-b border-white/10 bg-[#0c0e14]/95">
+    <div class="max-w-[1680px] mx-auto px-4 py-3 flex flex-wrap items-center gap-2.5 text-xs">
+      <input id="ntfyInput" type="text" placeholder="ntfy topic (ör: yks-kaan)" class="bg-[#070709] border border-white/15 rounded-xl px-3 py-1.5 font-mono w-56 focus:outline-none focus:border-sky-400" />
+      <button id="saveSyncBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 text-sky-200 border border-sky-400/30">Kaydet &amp; Test</button>
+      <button id="icsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10">📅 .ics</button>
+      <button id="exportBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10">💾 JSON</button>
+      <label class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 cursor-pointer">
+        📂 Yükle <input id="importInput" type="file" accept="application/json" class="hidden" />
       </label>
+      <span id="syncMsg" class="text-zinc-400 font-mono ml-auto"></span>
     </div>
   </div>
 
-  <main class="max-w-[1640px] mx-auto px-4 py-4">
+  <div id="statsBar" class="hidden max-w-[1680px] mx-auto px-4 pt-3">
+    <div id="statsGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2"></div>
+  </div>
+
+  <main class="max-w-[1680px] mx-auto px-4 py-4">
     <div id="grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-7 gap-3"></div>
   </main>
 
   <script>
     const KEY = 'yks_studio_minimal_v2';
     const DAYS = ['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
-    const ICONS = { fizik:'⚡', mat:'📐', kimya:'🧪', biyoloji:'🧬', sozel:'📚', online:'🎧', mola:'☕', tekrar:'📝' };
+    const META = {
+      fizik:    { icon:'⚡', label:'Fizik',    chip:'bg-amber-500/15 text-amber-300 border-amber-400/25' },
+      mat:      { icon:'📐', label:'Matematik',chip:'bg-indigo-500/15 text-indigo-300 border-indigo-400/25' },
+      kimya:    { icon:'🧪', label:'Kimya',    chip:'bg-emerald-500/15 text-emerald-300 border-emerald-400/25' },
+      biyoloji: { icon:'🧬', label:'Biyoloji', chip:'bg-lime-500/15 text-lime-300 border-lime-400/25' },
+      sozel:    { icon:'📚', label:'Sözel',    chip:'bg-rose-500/15 text-rose-300 border-rose-400/25' },
+      online:   { icon:'🎧', label:'Online',   chip:'bg-sky-500/15 text-sky-300 border-sky-400/25' },
+      mola:     { icon:'☕', label:'Mola',     chip:'bg-zinc-500/15 text-zinc-300 border-zinc-400/25' },
+      tekrar:   { icon:'📝', label:'Tekrar',   chip:'bg-purple-500/15 text-purple-300 border-purple-400/25' }
+    };
 
     const mk = (id,start,end,title,type,done=false) => ({id,start,end,title,type,done});
     const baseDays = () => [
@@ -82,6 +154,10 @@
       const [y,m,d] = iso.split('-').map(Number);
       return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10);
     };
+    const hrs = (a,b) => {
+      const toM = t => { const [h,m] = (t||'0:0').split(':').map(Number); return h*60+m; };
+      return Math.max(0, (toM(b)-toM(a))/60);
+    };
     const detect = (t) => {
       const s = t.toLowerCase();
       if (s.includes('fizik')) return 'fizik';
@@ -95,27 +171,62 @@
     };
 
     let drag = null;
+    function renderStats(w) {
+      const sums = {};
+      Object.keys(META).forEach(k => sums[k] = 0);
+      w.days.forEach(tasks => tasks.forEach(t => { sums[t.type] = (sums[t.type] || 0) + hrs(t.start, t.end); }));
+      document.getElementById('statsGrid').innerHTML = Object.entries(META).map(([k,m]) =>
+        '<div class="col-card border border-white/[0.08] rounded-xl px-3 py-2 flex items-center justify-between text-xs">' +
+          '<span>' + m.icon + ' ' + m.label + '</span>' +
+          '<span class="font-mono text-zinc-300">' + (sums[k]||0).toFixed(1) + 's</span>' +
+        '</div>'
+      ).join('');
+    }
+
     function render() {
       const w = state.weeks[state.idx] || state.weeks[0];
       document.getElementById('weekLabel').textContent = w.label;
-      let total = 0, done = 0;
+      let total = 0, done = 0, totalHrs = 0;
       const grid = document.getElementById('grid');
       grid.innerHTML = '';
 
       w.days.forEach((tasks, di) => {
         const col = document.createElement('section');
-        col.className = 'bg-[#0e1016] border border-white/10 rounded-xl p-3 flex flex-col gap-2 min-h-[380px]';
+        const isWeekend = di >= 5;
+        col.className = 'col-card border ' + (isWeekend ? 'border-rose-400/20' : 'border-white/[0.08]') + ' rounded-2xl p-3 flex flex-col gap-2.5 min-h-[410px]';
         const dateStr = addDays(w.start, di).slice(5).split('-').reverse().join('/');
-        col.innerHTML = '<div class="flex justify-between text-xs pb-1.5 border-b border-white/10"><span class="font-medium">' + DAYS[di] + '</span><span class="font-mono text-zinc-500">' + dateStr + '</span></div><div class="space-y-1.5 flex-1 list"></div>';
+        const dayDone = tasks.filter(x => x.done).length;
+        const dayPct = tasks.length ? Math.round(dayDone / tasks.length * 100) : 0;
+
+        col.innerHTML =
+          '<div class="pb-2 border-b border-white/[0.07] space-y-1.5">' +
+            '<div class="flex items-center justify-between text-xs">' +
+              '<span class="font-semibold text-white flex items-center gap-1.5">' + DAYS[di] + (isWeekend ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300">Sözel</span>' : '') + '</span>' +
+              '<span class="font-mono text-[11px] text-zinc-400">' + dateStr + '</span>' +
+            '</div>' +
+            '<div class="h-1 rounded-full bg-white/[0.06] overflow-hidden"><div class="h-full bg-sky-400/80 rounded-full" style="width:' + dayPct + '%"></div></div>' +
+          '</div>' +
+          '<div class="space-y-2 flex-1 list"></div>';
         const list = col.querySelector('.list');
 
         tasks.forEach((t) => {
           total++;
           if (t.done) done++;
+          totalHrs += hrs(t.start, t.end);
+          const m = META[t.type] || META.tekrar;
           const card = document.createElement('div');
           card.draggable = true;
-          card.className = 'rounded-lg border px-2.5 py-2 text-xs flex items-start gap-2 ' + (t.type === 'online' ? 'online' : 'bg-[#141720] border-white/[0.07]');
-          card.innerHTML = '<input type="checkbox" ' + (t.done ? 'checked' : '') + ' class="mt-0.5 accent-sky-400" /><div class="flex-1 min-w-0"><div class="' + (t.done ? 'line-through text-zinc-500' : '') + '">' + t.title + '</div><div class="font-mono text-[10px] text-zinc-400 mt-0.5">' + (ICONS[t.type] || '📝') + ' ' + t.start + '–' + t.end + '</div></div><button type="button" class="text-zinc-600 hover:text-rose-400">×</button>';
+          card.className = 'task-card rounded-xl border px-3 py-2 text-xs flex items-start gap-2.5 accent-' + t.type + ' ' + (t.type === 'online' ? 'online' : 'bg-[#151822]/90 border-white/[0.07]');
+          card.innerHTML =
+            '<input type="checkbox" ' + (t.done ? 'checked' : '') + ' class="mt-0.5 rounded accent-emerald-400 cursor-pointer" />' +
+            '<div class="flex-1 min-w-0">' +
+              '<div class="font-medium leading-snug ' + (t.done ? 'line-through text-zinc-500' : 'text-zinc-100') + '">' + t.title + '</div>' +
+              '<div class="mt-1.5 flex items-center gap-1.5 flex-wrap">' +
+                '<span class="font-mono text-[10px] text-zinc-400">' + t.start + '–' + t.end + '</span>' +
+                '<span class="text-[10px] px-1.5 py-0.5 rounded-md border ' + m.chip + '">' + m.icon + ' ' + m.label + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<button type="button" class="text-zinc-600 hover:text-rose-400 px-0.5">×</button>';
           card.querySelector('input').onchange = e => { t.done = e.target.checked; save(); render(); };
           card.querySelector('button').onclick = () => { w.days[di] = tasks.filter(x => x.id !== t.id); save(); render(); };
           card.ondragstart = () => drag = { di, id: t.id };
@@ -135,7 +246,7 @@
         };
 
         const form = document.createElement('form');
-        form.innerHTML = '<input placeholder="18:00-19:00 Fizik" class="w-full bg-[#070709] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-sky-400/50" />';
+        form.innerHTML = '<input placeholder="➕ 18:00-19:00 Fizik" class="w-full bg-[#070709]/90 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-indigo-400/60" />';
         form.onsubmit = e => {
           e.preventDefault();
           const val = form.querySelector('input').value.trim();
@@ -152,7 +263,11 @@
         grid.appendChild(col);
       });
 
-      document.getElementById('pctLabel').textContent = (total ? Math.round(done / total * 100) : 0) + '%';
+      const pct = total ? Math.round(done / total * 100) : 0;
+      document.getElementById('pctLabel').textContent = pct + '%';
+      document.getElementById('pctBar').style.width = pct + '%';
+      document.getElementById('hrsLabel').textContent = totalHrs.toFixed(1) + 's';
+      renderStats(w);
     }
 
     document.getElementById('prevW').onclick = () => { if (state.idx > 0) { state.idx--; save(); render(); } };
@@ -166,6 +281,7 @@
       save();
       render();
     };
+    document.getElementById('statsBtn').onclick = () => document.getElementById('statsBar').classList.toggle('hidden');
     document.getElementById('drawerBtn').onclick = () => {
       const d = document.getElementById('drawer');
       d.classList.toggle('hidden');
@@ -175,7 +291,11 @@
       const topic = document.getElementById('ntfyInput').value.trim();
       state.topic = topic;
       save();
-      if (topic) await fetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', body: 'YKS Studio bağlı 🎯' }).catch(() => {});
+      const msg = document.getElementById('syncMsg');
+      if (topic) {
+        await fetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', body: 'YKS Studio bağlı 🎯' }).catch(() => {});
+        msg.textContent = 'ntfy test gönderildi: ' + topic;
+      } else msg.textContent = 'Kaydedildi';
     };
     document.getElementById('icsBtn').onclick = () => {
       const w = state.weeks[state.idx];
