@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YKS Studio — Haftalık Çalışma Planlayıcı</title>
+  <meta name="theme-color" content="#070709" />
+  <meta name="description" content="11. sınıf ve YKS için siyah OLED temalı haftalık çalışma planlayıcı, odak sayacı ve telefon bildirim senkronizasyonu." />
+
+  <!-- Fonts: Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            oled: '#070709',
+            surface: '#0f1116',
+            surface2: '#151821',
+            hairline: 'rgba(255,255,255,0.08)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      background-color: #070709;
+      color: #f4f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .glass-bar {
+      background: rgba(12, 14, 20, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+    .task-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+    .day-col.drag-over {
+      border-color: rgba(99, 102, 241, 0.65) !important;
+      background-color: rgba(99, 102, 241, 0.06) !important;
+    }
+    .online-block {
+      border-color: rgba(56, 189, 248, 0.45) !important;
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.12), rgba(15, 17, 22, 0.92)) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#070709] text-[#f4f4f6] antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+  <!-- Toast / Message Box (replaces alert/confirm) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
+
+  <!-- Top Navigation & Control Bar -->
+  <header class="sticky top-0 z-40 glass-bar border-b border-white/[0.08]">
+    <div class="max-w-[1680px] mx-auto px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & YKS Countdown -->
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-lg">
+            🎯
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">YKS Studio</h1>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-400/25">PWA</span>
+            </div>
+            <p class="text-[11px] text-zinc-400 font-mono" id="yksCountdown">⏳ YKS 2027/2028 Geri Sayım</p>
+          </div>
+        </div>
+
+        <!-- Week Switcher -->
+        <div class="flex items-center bg-[#0f1116] border border-white/[0.08] rounded-xl p-1">
+          <button id="prevWeekBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-zinc-300 hover:bg-white/[0.07] transition" title="Önceki Hafta">◀</button>
+          <div class="px-3 text-center min-w-[148px]">
+            <div id="weekLabel" class="text-xs font-semibold text-white">28 Ara – 3 Oca</div>
+            <div id="weekSubLabel" class="text-[10px] text-zinc-400 font-mono">OYSS 1. Dönem 2. Yazılı</div>
+          </div>
+          <button id="nextWeekBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs text-zinc-300 hover:bg-white/[0.07] transition" title="Sonraki Hafta">▶</button>
+        </div>
+      </div>
+
+      <!-- Focus / Pomodoro Timer -->
+      <div class="flex items-center gap-2 bg-[#0f1116] border border-white/[0.08] rounded-xl px-3 py-1.5">
+        <span class="text-sm" id="timerModeIcon">⏱️</span>
+        <span id="timerDisplay" class="font-mono text-sm font-bold text-white tracking-wider">25:00</span>
+        <button id="timerToggleBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 hover:bg-indigo-500/30 transition" title="Kısayol: Space">▶ Başlat</button>
+        <button id="timerModeBtn" type="button" class="px-2 py-1 rounded-lg text-xs text-zinc-300 hover:bg-white/[0.07] transition" title="Odak / Mola Değiştir">☕</button>
+        <button id="timerResetBtn" type="button" class="px-2 py-1 rounded-lg text-xs text-zinc-400 hover:bg-white/[0.07] transition" title="Sıfırla">↺</button>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="newWeekBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#0f1116] border border-white/[0.08] text-zinc-200 hover:bg-white/[0.07] transition">+ ✨ Yeni Hafta</button>
+        <button id="copyPrevWeekBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#0f1116] border border-white/[0.08] text-zinc-200 hover:bg-white/[0.07] transition">📋 Öncekinden Kopyala</button>
+        <button id="openStatsBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#0f1116] border border-white/[0.08] text-zinc-200 hover:bg-white/[0.07] transition">📊 İstatistik</button>
+        <button id="openSyncBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-sky-500/15 border border-sky-400/30 text-sky-200 hover:bg-sky-500/25 transition">📱 Bildirim &amp; Sync</button>
+        <button id="exportJsonBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-[#0f1116] border border-white/[0.08] text-zinc-300 hover:bg-white/[0.07] transition" title="JSON Yedekle">💾</button>
+        <label class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-[#0f1116] border border-white/[0.08] text-zinc-300 hover:bg-white/[0.07] transition cursor-pointer" title="JSON Yükle">
+          📂 <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1680px] mx-auto px-4 lg:px-6 py-5 space-y-5">
+    <!-- KPI Strip -->
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div class="bg-[#0f1116] border border-white/[0.08] rounded-2xl p-3.5">
+        <div class="text-[11px] text-zinc-400 flex items-center justify-between">
+          <span>✅ Tamamlanma</span>
+          <span id="kpiPercent" class="font-mono text-xs font-bold text-emerald-400">0%</span>
+        </div>
+        <div class="mt-2 h-2 rounded-full bg-white/[0.07] overflow-hidden">
+          <div id="kpiProgressBar" class="h-full bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-[#0f1116] border border-white/[0.08] rounded-2xl p-3.5">
+        <div class="text-[11px] text-zinc-400">⏱️ Süre (Biten / Plan)</div>
+        <div id="kpiHours" class="mt-1 font-mono text-base font-bold text-white">0.0s / 0.0s</div>
+      </div>
+
+      <div class="bg-[#0f1116] border border-white/[0.08] rounded-2xl p-3.5">
+        <div class="text-[11px] text-zinc-400">📌 Görevler</div>
+        <div id="kpiTasks" class="mt-1 font-mono text-base font-bold text-white">0 / 0</div>
+      </div>
+
+      <div class="bg-[#0f1116] border border-white/[0.08] rounded-2xl p-3.5">
+        <div class="text-[11px] text-zinc-400">🔥 Aktif Gün</div>
+        <div id="kpiActiveDays" class="mt-1 font-mono text-base font-bold text-white">0 / 7</div>
+      </div>
+
+      <div class="bg-[#0f1116] border border-sky-400/25 rounded-2xl p-3.5 col-span-2 md:col-span-1">
+        <div class="text-[11px] text-sky-300">🎧 Sabit Online Ders</div>
+        <div class="mt-1 font-mono text-base font-bold text-white">20:00 – 22:00</div>
+      </div>
+    </section>
+
+    <!-- Subject Legend & Filter -->
+    <section class="flex flex-wrap items-center justify-between gap-2">
+      <div id="legendBar" class="flex flex-wrap items-center gap-1.5 text-xs"></div>
+      <div class="text-[11px] text-zinc-400 font-mono">
+        İpucu: <span class="text-zinc-200">18:00-19:15 Fizik test</span> yazıp Enter'a bas · Sürükle-bırak ile gün değiştir
+      </div>
+    </section>
+
+    <!-- 7-Column Weekly Board -->
+    <section id="weekGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-7 gap-3 items-start"></section>
+  </main>
+
+  <!-- Statistics Modal -->
+  <div id="statsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#0f1116] border border-white/[0.12] rounded-2xl max-w-xl w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">📊 Haftalık Ders &amp; Süre İstatistikleri</h2>
+        <button data-close="statsModal" type="button" class="text-zinc-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div id="statsContent" class="space-y-3 max-h-[65vh] overflow-y-auto custom-scroll pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Notifications & Phone Sync Modal -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#0f1116] border border-white/[0.12] rounded-2xl max-w-2xl w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">📱 Bildirimler &amp; Telefon Senkronizasyonu</h2>
+          <p class="text-xs text-zinc-400">Tarayıcı hatırlatıcısı, ntfy.sh telefon push testi ve .ics takvim dışa aktarımı</p>
+        </div>
+        <button data-close="syncModal" type="button" class="text-zinc-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <!-- Browser Notification API -->
+      <div class="bg-[#151821] border border-white/[0.08] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div class="text-sm font-semibold text-white">🔔 Tarayıcı Bildirimleri (Açık Sekme)</div>
+            <div id="notifStatusText" class="text-xs text-zinc-400">İzin durumu kontrol ediliyor...</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="requestNotifBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 hover:bg-indigo-500/30 transition">İzin Ver</button>
+            <button id="testLocalNotifBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.06] text-zinc-200 hover:bg-white/[0.1] transition">Test Et</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-zinc-300">
+          <label class="flex items-center gap-2">
+            <span>Erken Uyarı (dk):</span>
+            <input id="leadMinutesInput" type="number" min="0" max="60" value="5" class="w-16 bg-[#070709] border border-white/[0.12] rounded-lg px-2 py-1 font-mono text-white" />
+          </label>
+        </div>
+      </div>
+
+      <!-- ntfy.sh Phone Push -->
+      <div class="bg-[#151821] border border-white/[0.08] rounded-xl p-4 space-y-3">
+        <div class="text-sm font-semibold text-white">📲 Telefon Push (ntfy.sh Webhook)</div>
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Telefonuna <span class="font-mono text-zinc-200">ntfy</span> uygulamasını kurup aşağıdaki konu adına abone ol. Tarayıcı kapalıyken bile sunucu/otomasyon üzerinden bildirim göndermek için bu topic'i kullanabilirsin.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="ntfyTopicInput" type="text" placeholder="ör: yks-studio-emirhan-2026" class="flex-1 bg-[#070709] border border-white/[0.12] rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-sky-400" />
+          <button id="saveNtfyBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/30 hover:bg-sky-500/30 transition">Kaydet</button>
+          <button id="sendNtfyTestBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 hover:bg-emerald-500/30 transition">Telefona Test Gönder</button>
+        </div>
+      </div>
+
+      <!-- .ics Calendar Export -->
+      <div class="bg-[#151821] border border-white/[0.08] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-semibold text-white">📅 Takvim / Alarm Dışa Aktar (.ics)</div>
+          <div class="text-xs text-zinc-400">Google Takvim veya Samsung Takvim'e ekleyip kilit ekranı alarmı alabilirsin.</div>
+        </div>
+        <button id="exportIcsBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/[0.09] border border-white/[0.14] text-white hover:bg-white/[0.15] transition">⬇ .ics İndir</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'yks_studio_v1_state';
+      const DAY_NAMES = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+      const DAY_SHORT = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+
+      const SUBJECTS = {
+        fizik:   { label: 'Fizik',       icon: '⚡', badge: 'bg-amber-500/15 text-amber-300 border-amber-400/30',   bar: 'bg-amber-400' },
+        mat:     { label: 'Matematik',   icon: '📐', badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30', bar: 'bg-indigo-400' },
+        kimya:   { label: 'Kimya',       icon: '🧪', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30', bar: 'bg-emerald-400' },
+        biyoloji:{ label: 'Biyoloji',    icon: '🧬', badge: 'bg-lime-500/15 text-lime-300 border-lime-400/30',       bar: 'bg-lime-400' },
+        sozel:   { label: 'Sözel',       icon: '📚', badge: 'bg-rose-500/15 text-rose-300 border-rose-400/30',       bar: 'bg-rose-400' },
+        online:  { label: 'Online Ders', icon: '🎧', badge: 'bg-sky-500/15 text-sky-300 border-sky-400/30',         bar: 'bg-sky-400' },
+        mola:    { label: 'Mola',        icon: '☕', badge: 'bg-zinc-500/15 text-zinc-300 border-zinc-400/30',       bar: 'bg-zinc-400' },
+        tekrar:  { label: 'Tekrar',      icon: '📝', badge: 'bg-violet-500/15 text-violet-300 border-violet-400/30', bar: 'bg-violet-400' }
+      };
+
+      function makeTask(id, start, end, title, subject, done = false, remind = true, locked = false) {
+        return { id, start, end, title, subject, done, remind, locked };
+      }
+
+      function createDefaultWeek(startIso = '2026-12-28', label = '28 Ara – 3 Oca', subLabel = 'OYSS 1. Dönem 2. Yazılı') {
+        const schedule = [
+          // Pazartesi - 28 Ara
+          [
+            makeTask('d0-1', '17:00', '17:45', 'Eve giriş, yemek & dinlenme', 'mola', false, false),
+            makeTask('d0-2', '17:45', '19:40', 'Fizik: 4 Ocak sınav konularının özeti', 'fizik', false, true),
+            makeTask('d0-3', '19:40', '20:00', '20 dk Mola', 'mola', false, true),
+            makeTask('d0-4', '20:00', '22:00', 'Online Ders: Konu çalışması (2 saat)', 'online', false, true, true),
+            makeTask('d0-5', '22:15', '23:00', 'Fizik: Çap testi + yanlış analizi', 'fizik', false, true)
+          ],
+          // Salı - 29 Ara
+          [
+            makeTask('d1-1', '17:00', '17:45', 'Eve giriş, yemek & dinlenme', 'mola', false, false),
+            makeTask('d1-2', '17:45', '19:40', 'Matematik: YKS / 11. sınıf ana başlık tekrarı', 'mat', false, true),
+            makeTask('d1-3', '19:40', '20:00', '20 dk Mola', 'mola', false, true),
+            makeTask('d1-4', '20:00', '22:00', 'Online Ders: Konu çalışması (2 saat)', 'online', false, true, true),
+            makeTask('d1-5', '22:15', '23:00', 'Matematik: Bilgi Sarmal / Orijinal test', 'mat', false, true)
+          ],
+          // Çarşamba - 30 Ara
+          [
+            makeTask('d2-1', '17:00', '17:45', 'Eve giriş, yemek & dinlenme', 'mola', false, false),
+            makeTask('d2-2', '17:45', '19:40', 'Kimya: 7 Ocak sınav konu tekrarı', 'kimya', false, true),
+            makeTask('d2-3', '19:40', '20:00', '20 dk Mola', 'mola', false, true),
+            makeTask('d2-4', '20:00', '22:00', 'Online Ders: Konu çalışması (2 saat)', 'online', false, true, true),
+            makeTask('d2-5', '22:15', '23:00', 'Kimya: Acil / Orbital test çözümü', 'kimya', false, true)
+          ],
+          // Perşembe - 31 Ara
+          [
+            makeTask('d3-1', '17:00', '17:45', 'Eve giriş, yemek & dinlenme', 'mola', false, false),
+            makeTask('d3-2', '17:45', '19:40', 'Biyoloji: 5 Ocak sınav konu özeti', 'biyoloji', false, true),
+            makeTask('d3-3', '19:40', '20:00', '20 dk Mola', 'mola', false, true),
+            makeTask('d3-4', '20:00', '22:00', 'Online Ders: Konu çalışması (2 saat)', 'online', false, true, true),
+            makeTask('d3-5', '22:15', '23:00', 'Biyoloji: Biyotik test + kavram kontrolü', 'biyoloji', false, true)
+          ],
+          // Cuma - 1 Oca
+          [
+            makeTask('d4-1', '17:00', '17:45', 'Eve giriş, yemek & dinlenme', 'mola', false, false),
+            makeTask('d4-2', '17:45', '19:40', 'Mat + Fizik: Zayıf konuların tekrarı', 'tekrar', false, true),
+            makeTask('d4-3', '19:40', '20:00', '20 dk Mola', 'mola', false, true),
+            makeTask('d4-4', '20:00', '22:00', 'Online Ders: Konu çalışması (2 saat)', 'online', false, true, true),
+            makeTask('d4-5', '22:15', '23:00', 'Mat + Fizik: Orijinal / Çap karışık test', 'mat', false, true)
+          ],
+          // Cumartesi - 2 Oca (Sözel)
+          [
+            makeTask('d5-1', '14:00', '17:00', 'Dinlenme / kahvaltı', 'mola', false, false),
+            makeTask('d5-2', '17:00', '19:40', 'Tarih + Felsefe: Kronoloji & kavram şeması', 'sozel', false, true),
+            makeTask('d5-3', '19:40', '20:00', '20 dk Mola', 'mola', false, true),
+            makeTask('d5-4', '20:00', '22:00', 'Online Ders: Konu çalışması (2 saat)', 'online', false, true, true),
+            makeTask('d5-5', '22:15', '23:00', 'Tarih + Felsefe: MEB tarzı test çözümü', 'sozel', false, true)
+          ],
+          // Pazar - 3 Oca (Sözel)
+          [
+            makeTask('d6-1', '14:00', '17:00', 'Dinlenme / hazırlık', 'mola', false, false),
+            makeTask('d6-2', '17:00', '19:40', 'Edebiyat + Coğrafya + Din: Dönem & harita özeti', 'sozel', false, true),
+            makeTask('d6-3', '19:40', '20:00', '20 dk Mola', 'mola', false, true),
+            makeTask('d6-4', '20:00', '22:00', 'Online Ders: Konu çalışması (2 saat)', 'online', false, true, true),
+            makeTask('d6-5', '22:15', '23:00', 'Fizik formül taraması + Felsefe tekrar', 'tekrar', false, true)
+          ]
+        ];
+
+        return {
+          startIso,
+          label,
+          subLabel,
+          days: DAY_NAMES.map((name, idx) => ({
+            name,
+            short: DAY_SHORT[idx],
+            tasks: schedule[idx]
+          }))
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.weeks) && parsed.weeks.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.warn('State yüklenemedi, varsayılan açılıyor:', err);
+        }
+        return {
+          activeWeekIndex: 0,
+          activeFilter: 'all',
+          settings: {
+            leadMinutes: 5,
+            ntfyTopic: ''
+          },
+          weeks: [createDefaultWeek()]
+        };
+      }
+
+      let state = loadState();
+      let draggedTask = null;
+      const notifiedKeys = new Set();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('⚠️ Depolama hatası: değişiklik kaydedilemedi.');
+        }
+      }
+
+      function showToast(msg) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'bg-[#151821] border border-white/[0.15] text-zinc-100 text-xs px-4 py-2.5 rounded-xl shadow-xl pointer-events-auto';
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 250ms ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2800);
+      }
+
+      function parseDurationHours(start, end) {
+        const toMin = (t) => {
+          const [h, m] = (t || '00:00').split(':').map(Number);
+          return (h || 0) * 60 + (m || 0);
+        };
+        const diff = toMin(end) - toMin(start);
+        return diff > 0 ? diff / 60 : 0.75;
+      }
+
+      function detectSubject(text) {
+        const s = text.toLowerCase();
+        if (s.includes('fizik')) return 'fizik';
+        if (s.includes('mat')) return 'mat';
+        if (s.includes('kimya')) return 'kimya';
+        if (s.includes('biyoloji')) return 'biyoloji';
+        if (s.includes('online')) return 'online';
+        if (s.includes('mola') || s.includes('yemek') || s.includes('dinlen')) return 'mola';
+        if (s.includes('tekrar') || s.includes('özet')) return 'tekrar';
+        if (/(tarih|felsefe|edebiyat|coğrafya|cografya|din|sözel|sozel)/.test(s)) return 'sozel';
+        return 'tekrar';
+      }
+
+      function parseQuickInput(raw) {
+        const trimmed = raw.trim();
+        const timeMatch = trimmed.match(/^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})\s+(.+)$/);
+        if (timeMatch) {
+          const start = timeMatch[1].padStart(5, '0');
+          const end = timeMatch[2].padStart(5, '0');
+          const title = timeMatch[3].trim();
+          return { start, end, title, subject: detectSubject(title) };
+        }
+        return {
+          start: '18:00',
+          end: '19:00',
+          title: trimmed,
+          subject: detectSubject(trimmed)
+        };
+      }
+
+      function addDaysToIso(iso, deltaDays) {
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+        return dt.toISOString().slice(0, 10);
+      }
+
+      function formatShortRange(startIso) {
+        const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+        const s = new Date(startIso + 'T00:00:00Z');
+        const e = new Date(addDaysToIso(startIso, 6) + 'T00:00:00Z');
+        return `${s.getUTCDate()} ${months[s.getUTCMonth()]} – ${e.getUTCDate()} ${months[e.getUTCMonth()]}`;
+      }
+
+      function currentWeek() {
+        return state.weeks[state.activeWeekIndex];
+      }
+
+      function renderLegend() {
+        const bar = document.getElementById('legendBar');
+        const allBtn = `<button type="button" data-filter="all" class="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition ${
+          state.activeFilter === 'all' ? 'bg-white text-black border-white' : 'bg-[#0f1116] text-zinc-300 border-white/[0.08] hover:bg-white/[0.06]'
+        }">Tümü</button>`;
+
+        const items = Object.entries(SUBJECTS).map(([key, meta]) => {
+          const active = state.activeFilter === key;
+          return `<button type="button" data-filter="${key}" class="px-2.5 py-1 rounded-lg border text-[11px] font-medium transition ${
+            active ? 'ring-1 ring-white/60 ' + meta.badge : meta.badge + ' opacity-80 hover:opacity-100'
+          }">${meta.icon} ${meta.label}</button>`;
+        }).join('');
+
+        bar.innerHTML = allBtn + items;
+        bar.querySelectorAll('button[data-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeFilter = btn.dataset.filter;
+            saveState();
+            render();
+          });
+        });
+      }
+
+      function renderKpi() {
+        const week = currentWeek();
+        let total = 0;
+        let done = 0;
+        let plannedHours = 0;
+        let doneHours = 0;
+        let activeDays = 0;
+
+        week.days.forEach((day) => {
+          if (day.tasks.some((t) => t.subject !== 'mola')) activeDays++;
+          day.tasks.forEach((t) => {
+            total++;
+            const hrs = parseDurationHours(t.start, t.end);
+            plannedHours += hrs;
+            if (t.done) {
+              done++;
+              doneHours += hrs;
+            }
+          });
+        });
+
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        document.getElementById('kpiPercent').textContent = `${pct}%`;
+        document.getElementById('kpiProgressBar').style.width = `${pct}%`;
+        document.getElementById('kpiHours').textContent = `${doneHours.toFixed(1)}s / ${plannedHours.toFixed(1)}s`;
+        document.getElementById('kpiTasks').textContent = `${done} / ${total}`;
+        document.getElementById('kpiActiveDays').textContent = `${activeDays} / 7`;
+      }
+
+      function renderBoard() {
+        const week = currentWeek();
+        document.getElementById('weekLabel').textContent = week.label;
+        document.getElementById('weekSubLabel').textContent = week.subLabel || `Hafta ${state.activeWeekIndex + 1}`;
+
+        const grid = document.getElementById('weekGrid');
+        grid.innerHTML = '';
+
+        week.days.forEach((day, dayIdx) => {
+          const filteredTasks = day.tasks.filter((t) => state.activeFilter === 'all' || t.subject === state.activeFilter);
+          const dayTotal = day.tasks.length;
+          const dayDone = day.tasks.filter((t) => t.done).length;
+          const dayPct = dayTotal ? Math.round((dayDone / dayTotal) * 100) : 0;
+          const dayDate = addDaysToIso(week.startIso, dayIdx).slice(5).split('-').reverse().join('/');
+          const isWeekend = dayIdx >= 5;
+
+          const col = document.createElement('div');
+          col.className = `day-col bg-[#0f1116] border ${isWeekend ? 'border-rose-400/20' : 'border-white/[0.08]'} rounded-2xl p-3 flex flex-col gap-2.5 min-h-[420px] transition`;
+          col.dataset.dayIdx = String(dayIdx);
+
+          col.innerHTML = `
+            <div class="flex items-center justify-between pb-2 border-b border-white/[0.06]">
+              <div>
+                <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                  <span>${day.name}</span>
+                  ${isWeekend ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300">Sözel</span>' : ''}
+                </div>
+                <div class="text-[10px] font-mono text-zinc-400">${dayDate}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[11px] font-mono font-semibold text-emerald-300">${dayPct}%</div>
+                <div class="text-[10px] font-mono text-zinc-500">${dayDone}/${dayTotal}</div>
+              </div>
+            </div>
+
+            <div class="task-list space-y-2 flex-1" data-day-idx="${dayIdx}"></div>
+
+            <form class="quick-add-form flex gap-1.5 pt-1" data-day-idx="${dayIdx}">
+              <input type="text" placeholder="➕ 18:00-19:15 Fizik test" class="w-full bg-[#070709] border border-white/[0.09] rounded-xl px-2.5 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-indigo-400/60" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-xs font-semibold text-white transition">+</button>
+            </form>
+          `;
+
+          const listEl = col.querySelector('.task-list');
+          filteredTasks.forEach((task) => {
+            const meta = SUBJECTS[task.subject] || SUBJECTS.tekrar;
+            const card = document.createElement('div');
+            card.className = `task-card group rounded-xl border p-2.5 transition cursor-grab active:cursor-grabbing ${
+              task.subject === 'online' ? 'online-block' : 'bg-[#151821] border-white/[0.07] hover:border-white/[0.16]'
+            } ${task.done ? 'opacity-60' : ''}`;
+            card.draggable = true;
+            card.dataset.taskId = task.id;
+            card.dataset.dayIdx = String(dayIdx);
+
+            card.innerHTML = `
+              <div class="flex items-start justify-between gap-2">
+                <label class="flex items-start gap-2 cursor-pointer flex-1 min-w-0">
+                  <input type="checkbox" class="mt-0.5 rounded accent-emerald-400 cursor-pointer task-check" ${task.done ? 'checked' : ''} />
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-medium text-white leading-snug break-words ${task.done ? 'line-through text-zinc-400' : ''}">${escapeHtml(task.title)}</div>
+                    <div class="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                      <span class="font-mono text-[10px] text-zinc-400">${task.start}–${task.end}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded-md border ${meta.badge}">${meta.icon} ${meta.label}</span>
+                    </div>
+                  </div>
+                </label>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" class="remind-btn text-[11px] px-1 py-0.5 rounded hover:bg-white/[0.08] ${task.remind ? 'text-sky-300' : 'text-zinc-600'}" title="Hatırlatıcı Aç/Kapa">🔔</button>
+                  ${task.locked ? '' : '<button type="button" class="del-btn text-[11px] px-1 py-0.5 rounded text-zinc-500 hover:text-rose-300 hover:bg-rose-500/10" title="Sil">🗑️</button>'}
+                </div>
+              </div>
+            `;
+
+            // Drag events
+            card.addEventListener('dragstart', () => {
+              draggedTask = { fromDay: dayIdx, taskId: task.id };
+              card.classList.add('dragging');
+            });
+            card.addEventListener('dragend', () => {
+              card.classList.remove('dragging');
+              draggedTask = null;
+            });
+
+            // Checkbox toggle
+            card.querySelector('.task-check').addEventListener('change', (e) => {
+              task.done = e.target.checked;
+              saveState();
+              render();
+            });
+
+            // Reminder toggle
+            card.querySelector('.remind-btn').addEventListener('click', () => {
+              task.remind = !task.remind;
+              saveState();
+              render();
+              showToast(task.remind ? '🔔 Hatırlatıcı aktif' : '🔕 Hatırlatıcı kapalı');
+            });
+
+            // Delete
+            const delBtn = card.querySelector('.del-btn');
+            if (delBtn) {
+              delBtn.addEventListener('click', () => {
+                day.tasks = day.tasks.filter((t) => t.id !== task.id);
+                saveState();
+                render();
+              });
+            }
+
+            listEl.appendChild(card);
+          });
+
+          // Drop target events
+          col.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            col.classList.add('drag-over');
+          });
+          col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+          col.addEventListener('drop', (e) => {
+            e.preventDefault();
+            col.classList.remove('drag-over');
+            if (!draggedTask) return;
+            const sourceDay = week.days[draggedTask.fromDay];
+            const idx = sourceDay.tasks.findIndex((t) => t.id === draggedTask.taskId);
+            if (idx === -1) return;
+            const [moved] = sourceDay.tasks.splice(idx, 1);
+            day.tasks.push(moved);
+            saveState();
+            render();
+          });
+
+          // Quick-add submit
+          col.querySelector('.quick-add-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = e.target.querySelector('input');
+            const parsed = parseQuickInput(input.value);
+            if (!parsed.title) return;
+            day.tasks.push(
+              makeTask('t-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), parsed.start, parsed.end, parsed.title, parsed.subject, false, true, false)
+            );
+            input.value = '';
+            saveState();
+            render();
+          });
+
+          grid.appendChild(col);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function render() {
+        renderLegend();
+        renderKpi();
+        renderBoard();
+      }
+
+      // YKS Countdown
+      function updateCountdown() {
+        const target = new Date('2027-06-20T07:15:00Z').getTime();
+        const diff = target - Date.now();
+        const days = Math.max(0, Math.floor(diff / 86400000));
+        document.getElementById('yksCountdown').textContent = `⏳ YKS Hedefine ~${days} gün`;
+      }
+
+      // Pomodoro Timer
+      let timerSeconds = 25 * 60;
+      let timerRunning = false;
+      let timerIsBreak = false;
+      let timerInterval = null;
+
+      function updateTimerDisplay() {
+        const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+        const s = String(timerSeconds % 60).padStart(2, '0');
+        document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+        document.getElementById('timerModeIcon').textContent = timerIsBreak ? '☕' : '⏱️';
+        document.getElementById('timerToggleBtn').textContent = timerRunning ? '⏸ Durdur' : '▶ Başlat';
+      }
+
+      function toggleTimer() {
+        timerRunning = !timerRunning;
+        if (timerRunning) {
+          timerInterval = setInterval(() => {
+            if (timerSeconds > 0) {
+              timerSeconds--;
+              updateTimerDisplay();
+            } else {
+              timerRunning = false;
+              clearInterval(timerInterval);
+              timerIsBreak = !timerIsBreak;
+              timerSeconds = (timerIsBreak ? 5 : 25) * 60;
+              updateTimerDisplay();
+              sendBrowserNotification('YKS Studio Zamanlayıcı', timerIsBreak ? 'Odak bitti, mola zamanı! ☕' : 'Mola bitti, derse dön! ⚡');
+            }
+          }, 1000);
+        } else {
+          clearInterval(timerInterval);
+        }
+        updateTimerDisplay();
+      }
+
+      // Notifications & Phone Sync
+      function updateNotifStatus() {
+        const el = document.getElementById('notifStatusText');
+        if (!('Notification' in window)) {
+          el.textContent = 'Bu tarayıcı Notification API desteklemiyor.';
+          return;
+        }
+        el.textContent = `Mevcut izin: ${Notification.permission}`;
+      }
+
+      function sendBrowserNotification(title, body) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(title, { body });
+          } catch (_) {}
+        }
+        showToast(`🔔 ${title}: ${body}`);
+      }
+
+      function checkScheduledReminders() {
+        const lead = Number(state.settings.leadMinutes || 0);
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const dayIdx = (now.getDay() + 6) % 7;
+        const week = currentWeek();
+        const day = week.days[dayIdx];
+        if (!day) return;
+
+        day.tasks.forEach((t) => {
+          if (!t.remind || t.done) return;
+          const [h, m] = t.start.split(':').map(Number);
+          const targetMin = h * 60 + m - lead;
+          const key = `${week.startIso}-${dayIdx}-${t.id}-${now.toDateString()}`;
+          if (nowMin === targetMin && !notifiedKeys.has(key)) {
+            notifiedKeys.add(key);
+            sendBrowserNotification('YKS Studio Hatırlatıcı', `${t.start} — ${t.title}`);
+          }
+        });
+      }
+
+      // ICS Export
+      function exportIcs() {
+        const week = currentWeek();
+        const lines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//YKS Studio//TR',
+          'CALSCALE:GREGORIAN'
+        ];
+        week.days.forEach((day, idx) => {
+          const iso = addDaysToIso(week.startIso, idx).replace(/-/g, '');
+          day.tasks.forEach((t) => {
+            const st = t.start.replace(':', '') + '00';
+            const en = t.end.replace(':', '') + '00';
+            lines.push(
+              'BEGIN:VEVENT',
+              `UID:${week.startIso}-${idx}-${t.id}@yksstudio`,
+              `DTSTART:${iso}T${st}`,
+              `DTEND:${iso}T${en}`,
+              `SUMMARY:${t.title.replace(/,/g, ' ')}`,
+              'END:VEVENT'
+            );
+          });
+        });
+        lines.push('END:VCALENDAR');
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `yks-studio-${week.startIso}.ics`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('📅 .ics takvim dosyası indirildi.');
+      }
+
+      // Wire Controls
+      document.getElementById('prevWeekBtn').addEventListener('click', () => {
+        if (state.activeWeekIndex > 0) {
+          state.activeWeekIndex--;
+          saveState();
+          render();
+        }
+      });
+
+      document.getElementById('nextWeekBtn').addEventListener('click', () => {
+        if (state.activeWeekIndex < state.weeks.length - 1) {
+          state.activeWeekIndex++;
+          saveState();
+          render();
+        }
+      });
+
+      document.getElementById('newWeekBtn').addEventListener('click', () => {
+        const last = state.weeks[state.weeks.length - 1];
+        const nextStart = addDaysToIso(last.startIso, 7);
+        const newWeek = createDefaultWeek(nextStart, formatShortRange(nextStart), `Hafta ${state.weeks.length + 1}`);
+        newWeek.days.forEach((d) => {
+          d.tasks = d.tasks.filter((t) => t.subject === 'online' || t.subject === 'mola');
+        });
+        state.weeks.push(newWeek);
+        state.activeWeekIndex = state.weeks.length - 1;
+        saveState();
+        render();
+        showToast('✨ Yeni hafta oluşturuldu.');
+      });
+
+      document.getElementById('copyPrevWeekBtn').addEventListener('click', () => {
+        if (state.activeWeekIndex === 0) {
+          showToast('Kopyalanacak önceki hafta yok.');
+          return;
+        }
+        const prev = state.weeks[state.activeWeekIndex - 1];
+        const curr = currentWeek();
+        curr.days = prev.days.map((d) => ({
+          ...d,
+          tasks: d.tasks.map((t) => ({ ...t, id: 'cp-' + Math.random().toString(36).slice(2, 8), done: false }))
+        }));
+        saveState();
+        render();
+        showToast('📋 Önceki haftanın şablonu kopyalandı.');
+      });
+
+      document.getElementById('openStatsBtn').addEventListener('click', () => {
+        const week = currentWeek();
+        const totals = {};
+        Object.keys(SUBJECTS).forEach((k) => (totals[k] = 0));
+        week.days.forEach((d) => d.tasks.forEach((t) => {
+          totals[t.subject] = (totals[t.subject] || 0) + parseDurationHours(t.start, t.end);
+        }));
+        const maxVal = Math.max(1, ...Object.values(totals));
+        document.getElementById('statsContent').innerHTML = Object.entries(SUBJECTS)
+          .map(([k, meta]) => {
+            const hrs = totals[k] || 0;
+            const pct = Math.round((hrs / maxVal) * 100);
+            return `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="text-zinc-200">${meta.icon} ${meta.label}</span>
+                  <span class="font-mono text-zinc-400">${hrs.toFixed(1)} saat</span>
+                </div>
+                <div class="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                  <div class="h-full ${meta.bar} rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        const modal = document.getElementById('statsModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.getElementById('openSyncBtn').addEventListener('click', () => {
+        updateNotifStatus();
+        document.getElementById('leadMinutesInput').value = state.settings.leadMinutes ?? 5;
+        document.getElementById('ntfyTopicInput').value = state.settings.ntfyTopic || '';
+        const modal = document.getElementById('syncModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+
+      document.querySelectorAll('[data-close]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const modal = document.getElementById(btn.dataset.close);
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+      });
+
+      document.getElementById('requestNotifBtn').addEventListener('click', async () => {
+        if (!('Notification' in window)) return;
+        await Notification.requestPermission();
+        updateNotifStatus();
+      });
+
+      document.getElementById('testLocalNotifBtn').addEventListener('click', () => {
+        sendBrowserNotification('YKS Studio Test', 'Tarayıcı bildirim sistemi çalışıyor! ⚡');
+      });
+
+      document.getElementById('saveNtfyBtn').addEventListener('click', () => {
+        state.settings.leadMinutes = Math.max(0, Number(document.getElementById('leadMinutesInput').value || 0));
+        state.settings.ntfyTopic = document.getElementById('ntfyTopicInput').value.trim();
+        saveState();
+        showToast('💾 Bildirim ayarları kaydedildi.');
+      });
+
+      document.getElementById('sendNtfyTestBtn').addEventListener('click', async () => {
+        const topic = document.getElementById('ntfyTopicInput').value.trim();
+        if (!topic) {
+          showToast('Önce bir ntfy.sh topic adı gir.');
+          return;
+        }
+        try {
+          await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+            method: 'POST',
+            headers: { 'Title': 'YKS Studio', 'Priority': 'high' },
+            body: 'Telefon bildirim bağlantısı başarılı! 🎯'
+          });
+          showToast('📲 ntfy.sh test bildirimi gönderildi.');
+        } catch (_) {
+          showToast('⚠️ ntfy.sh isteği engellendi veya ağ hatası oluştu.');
+        }
+      });
+
+      document.getElementById('exportIcsBtn').addEventListener('click', exportIcs);
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'yks-studio-yedek.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('💾 JSON yedeği indirildi.');
+      });
+
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const imported = JSON.parse(String(reader.result));
+            if (Array.isArray(imported.weeks) && imported.weeks.length > 0) {
+              state = imported;
+              saveState();
+              render();
+              showToast('📂 Yedek geri yüklendi.');
+            }
+          } catch (_) {
+            showToast('⚠️ Geçersiz JSON dosyası.');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // Timer buttons & keyboard shortcut
+      document.getElementById('timerToggleBtn').addEventListener('click', toggleTimer);
+      document.getElementById('timerModeBtn').addEventListener('click', () => {
+        timerRunning = false;
+        clearInterval(timerInterval);
+        timerIsBreak = !timerIsBreak;
+        timerSeconds = (timerIsBreak ? 5 : 25) * 60;
+        updateTimerDisplay();
+      });
+      document.getElementById('timerResetBtn').addEventListener('click', () => {
+        timerRunning = false;
+        clearInterval(timerInterval);
+        timerSeconds = (timerIsBreak ? 5 : 25) * 60;
+        updateTimerDisplay();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (e.code === 'Space' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+          toggleTimer();
+        }
+        if (e.key === 'Escape') {
+          ['statsModal', 'syncModal'].forEach((id) => {
+            const m = document.getElementById(id);
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+          });
+        }
+      });
+
+      // Inline PWA manifest & service worker fallback for GitHub Pages
+      try {
+        const manifest = {
+          name: 'YKS Studio',
+          short_name: 'YKS Studio',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#070709',
+          theme_color: '#070709'
+        };
+        const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(mBlob);
+        document.head.appendChild(link);
+
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          const swCode = `
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (_) {}
+
+      // Boot
+      updateCountdown();
+      updateTimerDisplay();
+      render();
+      setInterval(checkScheduledReminders, 30000);
+    })();
+  </script>
+</body>
+</html>
